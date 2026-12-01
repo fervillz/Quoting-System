@@ -51,8 +51,11 @@
     function globalValue(name) {
       var checked = form.querySelector('[name="' + name + '"]:checked');
       if (checked) return checked.value;
+
       var input = form.querySelector('[name="' + name + '"]');
-      return input ? input.value : '';
+      if (!input || input.type === 'radio' || input.type === 'checkbox') return '';
+
+      return input.value || '';
     }
 
     function globalDefaults(includeProfile) {
@@ -345,6 +348,7 @@
 
     var componentLast = {};
     var sharedComponentLast = globalDefaults(false);
+    var sharedDefaultsSeeded = !!(doorSection && doorSection.querySelectorAll('.qs-repeater-row').length);
 
     function sharedComponentConfig(values) {
       return {
@@ -389,7 +393,10 @@
 
       var rows = section.querySelectorAll('.qs-repeater-row');
       componentLast[component] = rows.length ? rowConfig(rows[rows.length - 1], false, sharedComponentLast) : sharedComponentLast;
-      if (rows.length) sharedComponentLast = sharedComponentConfig(componentLast[component]);
+      if (rows.length && !sharedDefaultsSeeded) {
+        sharedComponentLast = sharedComponentConfig(componentLast[component]);
+        sharedDefaultsSeeded = true;
+      }
       setConfig(editor, componentLast[component], false);
     });
 
@@ -412,11 +419,8 @@
       }
       if (root && event.target.matches('[data-item-config-field="timber"]')) syncPaintFields(root);
 
-      var componentEditor = event.target.closest('.qs-configured-component .qs-component-editor');
-      if (componentEditor && event.target.matches('[data-item-config-field="timber"], [data-item-config-field="finish"], [data-item-config-field="paint_colour"]')) {
-        sharedComponentLast = sharedComponentConfig(getConfig(componentEditor, false));
-        propagateSharedComponentConfig(componentEditor.closest('.qs-configured-component'));
-      }
+      // Do not propagate later per-section changes. The first committed item
+      // seeds blank editors; subsequent edits remain local to that item/section.
     });
 
     function field(root, selector) {
@@ -749,6 +753,15 @@
         paint_colour: config.paint_colour,
         notes: ''
       };
+
+      // The very first committed item becomes the starting default for the
+      // other blank component sections. This happens once only.
+      if (!sharedDefaultsSeeded) {
+        sharedComponentLast = sharedComponentConfig(doorLast);
+        sharedDefaultsSeeded = true;
+        propagateSharedComponentConfig(null);
+      }
+
       section.dataset.editingIndex = '';
       panel.querySelectorAll('[data-editor-field]').forEach(function (input) {
         if (input.dataset.editorField === 'drawer_count') input.value = '3';
@@ -843,8 +856,16 @@
         paint_colour: values.paint_colour,
         notes: ''
       };
-      sharedComponentLast = sharedComponentConfig(componentLast[component]);
-      propagateSharedComponentConfig(section);
+
+      // If the first configured item is a panel/filler/kickboard rather than a
+      // door, let that first committed configuration seed the remaining blank
+      // sections once. Later section changes stay independent.
+      if (!sharedDefaultsSeeded) {
+        sharedComponentLast = sharedComponentConfig(componentLast[component]);
+        sharedDefaultsSeeded = true;
+        propagateSharedComponentConfig(section);
+      }
+
       section.dataset.editingIndex = '';
       editor.querySelectorAll('[data-component-field]').forEach(function (input) {
         if (input.type === 'hidden' && input.dataset.componentField === 'edges_seen') input.value = '';
