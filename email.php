@@ -53,14 +53,19 @@ function qs_get_configured_admin_emails() {
  */
 function qs_get_admin_emails() {
 	$configured = qs_get_configured_admin_emails();
+
+	// On production, LF's main inbox must always receive admin notifications,
+	// even when additional recipients (such as Drip Creative) are configured.
+	if ( qs_is_live_loughlin_site() ) {
+		$configured[] = 'info@loughlinfurniture.com.au';
+		return array_values( array_unique( array_filter( $configured, 'is_email' ) ) );
+	}
+
 	if ( $configured ) {
 		return $configured;
 	}
 
-	$fallback = qs_is_live_loughlin_site()
-		? 'info@loughlinfurniture.com.au'
-		: sanitize_email( (string) get_option( 'admin_email' ) );
-
+	$fallback = sanitize_email( (string) get_option( 'admin_email' ) );
 	return $fallback && is_email( $fallback ) ? array( $fallback ) : array();
 }
 
