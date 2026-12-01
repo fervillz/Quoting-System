@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <meta charset="UTF-8">
 
-<title>Loughlin Furniture</title>
+<title>Loughlin Furniture – Timber Joinery Doors Portal</title>
 
 </head>
 
@@ -69,7 +69,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		"
 	>
 
-		Quotation System
+		Timber Joinery Doors Portal
 
 	</p>
 
