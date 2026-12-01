@@ -419,8 +419,39 @@
       }
       if (root && event.target.matches('[data-item-config-field="timber"]')) syncPaintFields(root);
 
-      // Do not propagate later per-section changes. The first committed item
-      // seeds blank editors; subsequent edits remain local to that item/section.
+      var sourceEditor = event.target.closest('.qs-item-editor, .qs-component-editor');
+      if (sourceEditor && event.target.matches(
+        '[data-item-config-field="door_profile"], ' +
+        '[data-item-config-field="timber"], ' +
+        '[data-item-config-field="handle_profile"], ' +
+        '[data-item-config-field="finish"], ' +
+        '[data-item-config-field="paint_colour"]'
+      )) {
+        var sourceValues = getConfig(sourceEditor, !!sourceEditor.closest('.qs-doors-drawers'));
+
+        // Update only the visible/current editors. Stored repeater rows are
+        // deliberately untouched so existing line items keep their own values.
+        document.querySelectorAll('.qs-item-editor, .qs-component-editor').forEach(function (editor) {
+          if (editor === sourceEditor) return;
+
+          var section = editor.closest('.qs-component');
+          if (section && section.dataset.editingIndex !== '') return;
+
+          var isDoorEditor = !!editor.closest('.qs-doors-drawers');
+          var values = {
+            timber: sourceValues.timber || '',
+            finish: sourceValues.finish || '',
+            paint_colour: sourceValues.paint_colour || ''
+          };
+
+          if (isDoorEditor) {
+            values.door_profile = sourceValues.door_profile || '';
+            values.handle_profile = sourceValues.handle_profile || '';
+          }
+
+          setConfig(editor, values, isDoorEditor);
+        });
+      }
     });
 
     function field(root, selector) {
@@ -754,12 +785,9 @@
         notes: ''
       };
 
-      // The very first committed item becomes the starting default for the
-      // other blank component sections. This happens once only.
       if (!sharedDefaultsSeeded) {
         sharedComponentLast = sharedComponentConfig(doorLast);
         sharedDefaultsSeeded = true;
-        propagateSharedComponentConfig(null);
       }
 
       section.dataset.editingIndex = '';
@@ -857,13 +885,9 @@
         notes: ''
       };
 
-      // If the first configured item is a panel/filler/kickboard rather than a
-      // door, let that first committed configuration seed the remaining blank
-      // sections once. Later section changes stay independent.
       if (!sharedDefaultsSeeded) {
         sharedComponentLast = sharedComponentConfig(componentLast[component]);
         sharedDefaultsSeeded = true;
-        propagateSharedComponentConfig(section);
       }
 
       section.dataset.editingIndex = '';
