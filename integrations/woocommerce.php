@@ -24,6 +24,15 @@ function qs_sync_quote_payment_order( $quote_id, $payment_type ) {
 		return false;
 	}
 
+	// A manually received deposit may still have an unpaid WooCommerce order.
+	// Keep the recorded deposit fixed after it has been received.
+	if ( 'deposit' === $payment_type && (
+		get_post_meta( $quote_id, '_qs_deposit_manually_paid_at', true ) ||
+		in_array( get_post_status( $quote_id ), array( 'deposit_paid', 'final_balance', 'paid_in_full' ), true )
+	) ) {
+		return false;
+	}
+
 	$order_id = absint( get_post_meta( $quote_id, '_qs_' . $payment_type . '_order_id', true ) );
 	$order    = $order_id ? wc_get_order( $order_id ) : false;
 	if ( ! $order ) {
@@ -79,6 +88,7 @@ function qs_sync_open_payment_orders_on_price_change( $meta_id, $quote_id, $meta
 
 	if (
 		$syncing ||
+		isset( $GLOBALS['qs_admin_pricing_before_save'][ $quote_id ] ) ||
 		'quote' !== get_post_type( $quote_id ) ||
 		! in_array( $meta_key, array( '_subtotal', '_discount', '_discount_type', '_additional_charges', '_shipping' ), true )
 	) {

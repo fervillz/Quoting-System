@@ -301,6 +301,7 @@ function qs_pricing_workflow_metabox( $post ) {
 			value="<?php echo esc_attr( $subtotal ); ?>"
 			class="widefat"
 		/>
+		<span class="description">Leave unchanged to recalculate when item pricing changes. Enter a new amount to override the calculated subtotal.</span>
 	</p>
 
 	<p>
@@ -706,7 +707,9 @@ function qs_save_project_details( $post_id ) {
 	 */
 	if ( isset( $_POST['components'] ) && is_array( $_POST['components'] ) ) {
 		qs_save_component_rows( $post_id, $_POST['components'] );
-		qs_recalculate_quote_pricing( $post_id );
+		if ( ! isset( $GLOBALS['qs_admin_pricing_before_save'][ $post_id ] ) ) {
+			qs_recalculate_quote_pricing( $post_id );
+		}
 	}
 
 	/**
@@ -720,7 +723,7 @@ function qs_save_project_details( $post_id ) {
 		);
 	}
 
-	if ( isset( $_POST['subtotal'] ) ) {
+	if ( isset( $_POST['subtotal'] ) && ! isset( $GLOBALS['qs_admin_pricing_before_save'][ $post_id ] ) ) {
 		update_post_meta(
 			$post_id,
 			'_subtotal',
@@ -753,7 +756,7 @@ function qs_save_project_details( $post_id ) {
 		);
 	}
 
-	if ( isset( $_POST['total'] ) ) {
+	if ( isset( $_POST['total'] ) && ! isset( $GLOBALS['qs_admin_pricing_before_save'][ $post_id ] ) ) {
 		update_post_meta(
 			$post_id,
 			'_total',
@@ -761,7 +764,7 @@ function qs_save_project_details( $post_id ) {
 		);
 	}
 
-	if ( isset( $_POST['deposit_amount'] ) ) {
+	if ( isset( $_POST['deposit_amount'] ) && ! isset( $GLOBALS['qs_admin_pricing_before_save'][ $post_id ] ) ) {
 		update_post_meta(
 			$post_id,
 			'_deposit_amount',
@@ -769,7 +772,7 @@ function qs_save_project_details( $post_id ) {
 		);
 	}
 
-	if ( isset( $_POST['balance_amount'] ) ) {
+	if ( isset( $_POST['balance_amount'] ) && ! isset( $GLOBALS['qs_admin_pricing_before_save'][ $post_id ] ) ) {
 		update_post_meta(
 			$post_id,
 			'_balance_amount',
