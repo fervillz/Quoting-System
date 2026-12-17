@@ -508,3 +508,104 @@ function qs_joiners_preselect_new_user_role() {
 	<?php
 }
 add_action( 'admin_footer-user-new.php', 'qs_joiners_preselect_new_user_role' );
+
+/** Only an administrator authorised to promote this user may manage access. */
+function qs_can_manage_customer_joiner_access( $user ) {
+	return $user instanceof WP_User
+		&& in_array( 'customer', (array) $user->roles, true )
+		&& current_user_can( 'manage_options' )
+		&& current_user_can( 'edit_user', $user->ID )
+		&& current_user_can( 'promote_user', $user->ID )
+		&& isset( get_editable_roles()['joiner'] );
+}
+
+/** Add Joiner access to an existing customer without replacing their role. */
+function qs_joiner_access_profile_field( $user ) {
+	if ( ! qs_can_manage_customer_joiner_access( $user ) ) {
+		return;
+	}
+	?>
+	<h2>TJD Portal Access</h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th><label for="qs-grant-joiner-access">Joiner Access</label></th>
+			<td>
+				<?php wp_nonce_field( 'qs_customer_joiner_access_' . $user->ID, 'qs_customer_joiner_access_nonce' ); ?>
+				<label>
+					<input type="checkbox" id="qs-grant-joiner-access" name="qs_grant_joiner_access" value="1" <?php checked( qs_user_is_joiner( $user ) ); ?>>
+					Grant Joiner access
+				</label>
+				<p class="description">Keep the existing Role selection unchanged. Checking this box adds the Joiner role alongside Customer. Unchecking it removes only the Joiner role. Click Update User to save.</p>
+			</td>
+		</tr>
+	</table>
+	<?php
+}
+add_action( 'edit_user_profile', 'qs_joiner_access_profile_field', 5 );
+
+/**
+ * WordPress's single-role dropdown normally replaces every existing role.
+ * Preserve the existing roles when the selected role already belongs to a
+ * Customer/Joiner account. The checkbox controls the extra Joiner role.
+ */
+function qs_prepare_customer_joiner_access( $errors, $update, $user ) {
+	if ( ! $update || empty( $user->ID ) || ! current_user_can( 'promote_user', $user->ID ) || ! current_user_can( 'edit_user', $user->ID ) ) {
+		return;
+	}
+
+	$existing = get_userdata( $user->ID );
+	if ( ! $existing instanceof WP_User || ! in_array( 'customer', (array) $existing->roles, true ) ) {
+		return;
+	}
+
+	if ( qs_user_is_joiner( $existing ) && isset( $user->role ) && in_array( $user->role, (array) $existing->roles, true ) ) {
+		unset( $user->role );
+	}
+
+	if (
+		! qs_can_manage_customer_joiner_access( $existing ) ||
+		! isset( $_POST['qs_customer_joiner_access_nonce'] ) ||
+		! is_string( $_POST['qs_customer_joiner_access_nonce'] ) ||
+		! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['qs_customer_joiner_access_nonce'] ) ), 'qs_customer_joiner_access_' . $existing->ID )
+	) {
+		return;
+	}
+
+	$grant = isset( $_POST['qs_grant_joiner_access'] ) && '1' === $_POST['qs_grant_joiner_access'];
+
+	// Avoid replacing Customer when the office intends to add Joiner access.
+	if ( $grant && isset( $user->role ) && ! in_array( $user->role, (array) $existing->roles, true ) ) {
+		$errors->add( 'qs_joiner_role_change', 'Leave the existing Role unchanged when granting Joiner access. Use the TJD Portal Access checkbox instead.' );
+		return;
+	}
+
+	if ( isset( $user->role ) && in_array( $user->role, (array) $existing->roles, true ) ) {
+		unset( $user->role );
+	}
+
+	$GLOBALS['qs_customer_joiner_access_pending'][ $existing->ID ] = $grant;
+}
+add_action( 'user_profile_update_errors', 'qs_prepare_customer_joiner_access', 10, 3 );
+
+/** Apply access only after WordPress successfully validates and saves the user. */
+function qs_save_customer_joiner_access( $user_id ) {
+	if ( ! isset( $GLOBALS['qs_customer_joiner_access_pending'][ $user_id ] ) ) {
+		return;
+	}
+
+	$grant = $GLOBALS['qs_customer_joiner_access_pending'][ $user_id ];
+	unset( $GLOBALS['qs_customer_joiner_access_pending'][ $user_id ] );
+
+	$user = get_userdata( $user_id );
+	if ( ! qs_can_manage_customer_joiner_access( $user ) ) {
+		return;
+	}
+
+	if ( $grant && ! qs_user_is_joiner( $user ) ) {
+		$user->add_role( 'joiner' );
+	} elseif ( ! $grant && qs_user_is_joiner( $user ) ) {
+		$user->remove_role( 'joiner' );
+		delete_user_meta( $user_id, 'qs_portal_test_access' );
+	}
+}
+add_action( 'profile_update', 'qs_save_customer_joiner_access', 1 );
