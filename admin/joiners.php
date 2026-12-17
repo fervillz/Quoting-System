@@ -525,20 +525,36 @@ function qs_joiner_access_profile_field( $user ) {
 		return;
 	}
 	?>
-	<h2>TJD Portal Access</h2>
-	<table class="form-table" role="presentation">
-		<tr>
-			<th><label for="qs-grant-joiner-access">Joiner Access</label></th>
-			<td>
-				<?php wp_nonce_field( 'qs_customer_joiner_access_' . $user->ID, 'qs_customer_joiner_access_nonce' ); ?>
-				<label>
-					<input type="checkbox" id="qs-grant-joiner-access" name="qs_grant_joiner_access" value="1" <?php checked( qs_user_is_joiner( $user ) ); ?>>
-					Grant Joiner access
-				</label>
-				<p class="description">Keep the existing Role selection unchanged. Checking this box adds the Joiner role alongside Customer. Unchecking it removes only the Joiner role. Click Update User to save.</p>
-			</td>
-		</tr>
-	</table>
+	<div id="qs-joiner-access-fallback">
+		<h2>TJD Portal Access</h2>
+		<div id="qs-joiner-access-control" style="margin-top:12px;">
+			<?php
+			wp_nonce_field( 'qs_customer_joiner_access_' . $user->ID, 'qs_customer_joiner_access_nonce' );
+			$role_names = wp_roles()->get_names();
+			$current_roles = array();
+			foreach ( (array) $user->roles as $role ) {
+				$current_roles[] = isset( $role_names[ $role ] ) ? translate_user_role( $role_names[ $role ] ) : $role;
+			}
+			?>
+			<p style="margin:0 0 8px;"><strong>Current roles:</strong> <?php echo esc_html( implode( ' + ', $current_roles ) ); ?></p>
+			<label for="qs-grant-joiner-access">
+				<input type="checkbox" id="qs-grant-joiner-access" name="qs_grant_joiner_access" value="1" <?php checked( qs_user_is_joiner( $user ) ); ?>>
+				Grant Joiner access
+			</label>
+			<p class="description">Keep the Role dropdown unchanged. This checkbox adds or removes only the Joiner role. Click Update User to save.</p>
+		</div>
+	</div>
+	<script>
+	(function () {
+		var role = document.getElementById('role');
+		var control = document.getElementById('qs-joiner-access-control');
+		var fallback = document.getElementById('qs-joiner-access-fallback');
+		var cell = role && role.closest('td');
+		if (!cell || !control || !fallback) return;
+		cell.appendChild(control);
+		fallback.remove();
+	}());
+	</script>
 	<?php
 }
 add_action( 'edit_user_profile', 'qs_joiner_access_profile_field', 5 );
